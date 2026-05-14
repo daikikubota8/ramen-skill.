@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ラーメンスキル">
+<title>ラーメン事業部スキルチェック</title>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --green:#D94F2B;--green-bg:#FDEEE9;--green-dark:#7A2510;
+  --blue:#378ADD;--blue-bg:#E6F1FB;--blue-dark:#0C447C;
+  --amber:#BA7517;--amber-bg:#FAEEDA;--amber-dark:#633806;
+  --red:#E24B4A;--red-bg:#FCEBEB;--red-dark:#791F1F;
+  --ink:#1a1a1a;--ink2:#555;--ink3:#999;--ink4:#ccc;
+  --surface:#fff;--surface2:#f8f8f5;--surface3:#f2f2ee;
+  --line:#e8e8e0;--line2:#d8d8d0;
+  --radius:10px;--radius-sm:6px;
+}
+html,body{height:100%;overflow:hidden;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;background:var(--surface);color:var(--ink);font-size:13px;}
+
+/* ─── LAYOUT ─── */
+#app{display:flex;flex-direction:column;height:100vh;max-width:540px;margin:0 auto;background:var(--surface);}
+#scroll-area{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom);}
+
+/* ─── SETUP SCREEN ─── */
+#setup-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;padding:32px 24px;text-align:center;}
+#setup-screen h1{font-size:22px;font-weight:600;margin-bottom:8px;color:var(--ink);}
+#setup-screen p{font-size:13px;color:var(--ink3);line-height:1.7;margin-bottom:28px;}
+.setup-field{width:100%;margin-bottom:12px;text-align:left;}
+.setup-field label{font-size:11px;font-weight:600;color:var(--ink2);display:block;margin-bottom:5px;letter-spacing:.5px;}
+.setup-field input{width:100%;border:1px solid var(--line2);border-radius:var(--radius-sm);padding:11px 12px;font-size:13px;outline:none;color:var(--ink);}
+.setup-field input:focus{border-color:var(--blue);}
+.setup-hint{font-size:11px;color:var(--ink3);line-height:1.6;background:var(--surface2);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:20px;text-align:left;width:100%;}
+.setup-hint a{color:var(--blue);}
+.btn-primary{width:100%;background:var(--ink);color:#fff;border:none;border-radius:var(--radius);padding:14px;font-size:15px;font-weight:600;cursor:pointer;}
+.btn-primary:active{opacity:.85;}
+
+/* ─── HEADER ─── */
+#hdr{background:var(--surface);border-bottom:1px solid var(--line);padding:10px 14px 8px;flex-shrink:0;position:sticky;top:0;z-index:30;}
+.hdr-top{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.hdr-title{font-size:15px;font-weight:600;color:var(--ink);flex:1;}
+.sync-pill{font-size:10px;padding:3px 9px;border-radius:99px;font-weight:500;transition:all .2s;}
+.sync-ok{background:var(--green-bg);color:var(--green-dark);}
+.sync-ing{background:var(--blue-bg);color:var(--blue-dark);}
+.sync-err{background:var(--red-bg);color:var(--red-dark);}
+.prog-bar{height:2px;background:var(--line);border-radius:1px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--green);transition:width .35s;}
+
+/* ─── STAFF BAR ─── */
+#staff-area{background:var(--surface);border-bottom:1px solid var(--line);flex-shrink:0;}
+.staff-scroll-wrap{display:flex;align-items:center;}
+#staff-tabs{display:flex;overflow-x:auto;flex:1;scrollbar-width:none;}
+#staff-tabs::-webkit-scrollbar{display:none;}
+.stab{flex-shrink:0;display:flex;align-items:center;gap:5px;padding:10px 13px;font-size:12px;color:var(--ink3);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;}
+.stab.active{color:var(--ink);border-bottom-color:var(--ink);font-weight:600;}
+.stab-pencil{background:none;border:none;color:var(--ink4);font-size:11px;cursor:pointer;padding:0 1px;line-height:1;}
+.add-staff{flex-shrink:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:none;background:none;font-size:20px;color:var(--ink3);cursor:pointer;}
+.del-staff{flex-shrink:0;padding:8px 10px;border:none;background:none;font-size:12px;color:var(--red);cursor:pointer;}
+
+/* ─── SKILL TAB ─── */
+#skill-bar{display:flex;background:var(--surface2);border-bottom:1px solid var(--line);flex-shrink:0;}
+.sktab{flex:1;padding:9px 4px;text-align:center;font-size:11px;color:var(--ink3);border-bottom:2px solid transparent;cursor:pointer;font-weight:500;}
+.sktab.active{color:var(--blue);border-bottom-color:var(--blue);}
+
+/* ─── SUMMARY ─── */
+#summary{display:flex;gap:6px;padding:8px 10px;background:var(--surface2);border-bottom:1px solid var(--line);flex-shrink:0;}
+.stat{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:7px 4px;text-align:center;}
+.stat-n{font-size:19px;font-weight:600;}
+.stat-l{font-size:9px;color:var(--ink3);margin-top:1px;}
+.n-g{color:var(--green)}.n-b{color:var(--blue)}.n-a{color:var(--amber)}.n-k{color:var(--ink2)}
+
+/* ─── COL LABELS ─── */
+.col-lbls{display:flex;justify-content:flex-end;padding:5px 12px 0;background:var(--surface);}
+.col-lbl{width:46px;text-align:center;font-size:9px;color:var(--ink3);}
+
+/* ─── CHECKLIST ─── */
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 4px;background:var(--surface2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.sec-title{font-size:10px;font-weight:600;color:var(--ink2);}
+.sec-edit-btn{font-size:10px;color:var(--ink3);background:none;border:1px solid var(--line2);border-radius:4px;padding:2px 7px;cursor:pointer;}
+.item-row{display:flex;align-items:stretch;border-bottom:1px solid #f0f0e8;background:var(--surface);}
+.item-txt{flex:1;padding:10px 6px 10px 13px;font-size:12px;line-height:1.5;color:var(--ink);}
+.item-edit-btn{background:none;border:none;font-size:10px;color:var(--ink4);cursor:pointer;padding:0 4px;align-self:center;flex-shrink:0;}
+.checks{display:flex;}
+.ckbtn{width:46px;min-height:44px;display:flex;align-items:center;justify-content:center;background:none;border-left:1px solid #f0f0e8;border-top:none;border-right:none;border-bottom:none;cursor:pointer;}
+.ck{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line2);display:flex;align-items:center;justify-content:center;font-size:12px;transition:all .12s;}
+.ckbtn.on1 .ck{background:#FDEEE9;border-color:#D94F2B;color:#D94F2B;}
+.ckbtn.on2 .ck{background:var(--blue-bg);border-color:var(--blue);color:var(--blue);}
+.ckbtn.on3 .ck{background:var(--amber-bg);border-color:var(--amber);color:var(--amber);}
+
+/* ─── EDIT PANEL ─── */
+.edit-panel{background:#f5f9ff;padding:8px 12px;border-bottom:1px solid #c5d8f0;}
+.edit-row{display:flex;gap:6px;margin-bottom:6px;align-items:center;}
+.edit-row input,.edit-row textarea{flex:1;border:1px solid #a0bde0;border-radius:var(--radius-sm);padding:7px 9px;font-size:12px;font-family:inherit;outline:none;background:var(--surface);color:var(--ink);resize:none;}
+.edit-row input:focus,.edit-row textarea:focus{border-color:var(--blue);}
+.ebtn{border:none;border-radius:var(--radius-sm);padding:7px 11px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.ebtn-save{background:var(--ink);color:#fff;}
+.ebtn-del{background:var(--red-bg);color:var(--red-dark);}
+.ebtn-add{background:var(--green-bg);color:var(--green-dark);}
+.sec-edit-panel{background:#f0f6ff;padding:8px 12px;border-bottom:1px solid #b5d0f0;}
+.sec-edit-panel input{width:100%;border:1px solid #90b8e8;border-radius:var(--radius-sm);padding:8px 10px;font-size:12px;outline:none;margin-bottom:7px;}
+.sec-edit-actions{display:flex;gap:6px;}
+.sec-edit-actions button{flex:1;border:none;border-radius:var(--radius-sm);padding:7px;font-size:11px;font-weight:600;cursor:pointer;}
+
+.add-item-btn{width:100%;padding:9px;background:var(--surface2);border:none;border-bottom:1px solid var(--line);font-size:11px;color:var(--ink3);cursor:pointer;text-align:left;padding-left:14px;}
+.add-item-btn:active{background:var(--surface3);}
+.add-sec-btn{width:100%;padding:10px;background:var(--surface2);border:none;border-top:1px solid var(--line);font-size:12px;color:var(--ink3);cursor:pointer;}
+.add-sec-btn:active{background:var(--surface3);}
+
+/* ─── MODAL ─── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;align-items:center;justify-content:center;}
+.modal-bg.show{display:flex;}
+.modal-box{background:var(--surface);border-radius:14px;padding:22px 18px;width:calc(100% - 40px);max-width:320px;}
+.modal-box h3{font-size:14px;font-weight:600;margin-bottom:13px;}
+.modal-box input{width:100%;border:1px solid var(--line2);border-radius:var(--radius-sm);padding:10px 11px;font-size:14px;outline:none;margin-bottom:13px;}
+.modal-box input:focus{border-color:var(--blue);}
+.modal-btns{display:flex;gap:8px;}
+.modal-btns button{flex:1;padding:10px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;border:none;cursor:pointer;}
+.mbtn-cancel{background:var(--surface2);color:var(--ink2);}
+.mbtn-ok{background:var(--ink);color:#fff;}
+
+/* ─── TOAST ─── */
+#toast{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(26,26,26,.92);color:#fff;padding:9px 18px;border-radius:99px;font-size:12px;z-index:200;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;}
+#toast.show{opacity:1;}
+
+/* ─── GAS送信ボタン ─── */
+.send-ss-btn{background:var(--green);color:#fff;border:none;border-radius:99px;padding:4px 12px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.send-ss-btn:active{opacity:.82;}
+
+/* ─── GASモーダル（ボトムシート） ─── */
+#gas-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:150;align-items:flex-end;justify-content:center;}
+#gas-modal.show{display:flex;}
+.gas-sheet{background:var(--surface);border-radius:18px 18px 0 0;padding:24px 20px max(32px,env(safe-area-inset-bottom));width:100%;max-width:540px;}
+.gas-sheet h3{font-size:16px;font-weight:600;margin-bottom:6px;}
+.gas-sheet .gas-desc{font-size:12px;color:var(--ink3);line-height:1.7;margin-bottom:16px;}
+.gas-sheet .gas-desc a{color:var(--blue);}
+.gas-field{margin-bottom:12px;}
+.gas-field label{font-size:10px;font-weight:600;color:var(--ink2);display:block;margin-bottom:4px;letter-spacing:.4px;}
+.gas-field input{width:100%;border:1px solid var(--line2);border-radius:var(--radius-sm);padding:10px 11px;font-size:13px;outline:none;color:var(--ink);}
+.gas-field input:focus{border-color:var(--green);}
+.gas-submit{width:100%;background:var(--green);color:#fff;border:none;border-radius:var(--radius);padding:13px;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:8px;}
+.gas-submit:active{opacity:.85;}
+.gas-submit:disabled{opacity:.5;cursor:default;}
+.gas-cancel-btn{width:100%;background:none;border:none;color:var(--ink3);font-size:13px;padding:10px;cursor:pointer;}
+
+/* ─── LOADING ─── */
+#loading{position:fixed;inset:0;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;gap:12px;}
+#loading p{font-size:13px;color:var(--ink3);}
+.spinner{width:28px;height:28px;border:2.5px solid var(--line);border-top-color:var(--green);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<!-- ロード中 -->
+<div id="loading">
+  <div class="spinner"></div>
+  <p>接続中...</p>
+</div>
+
+<!-- Firebase未設定時のセットアップ画面 -->
+<div id="setup-screen" style="display:none;">
+  <h1>Firebase を接続</h1>
+  <p>リアルタイム同期のために<br>Firebase の設定情報を入力してください。<br>同梱の「設定手順書.txt」を参照してください。</p>
+
+  <div class="setup-hint">
+    📋 <strong>必要なもの：</strong><br>
+    ① <a href="https://console.firebase.google.com" target="_blank">Firebase Console</a> でプロジェクト作成<br>
+    ② Realtime Database を有効化<br>
+    ③ 下記の設定値を貼り付け
+  </div>
+
+  <div class="setup-field">
+    <label>API KEY</label>
+    <input type="text" id="cfg-apikey" placeholder="AIzaSy...">
+  </div>
+  <div class="setup-field">
+    <label>AUTH DOMAIN</label>
+    <input type="text" id="cfg-domain" placeholder="your-app.firebaseapp.com">
+  </div>
+  <div class="setup-field">
+    <label>DATABASE URL</label>
+    <input type="text" id="cfg-dburl" placeholder="https://your-app-default-rtdb.firebaseio.com">
+  </div>
+  <div class="setup-field">
+    <label>PROJECT ID</label>
+    <input type="text" id="cfg-projectid" placeholder="your-app">
+  </div>
+
+  <button class="btn-primary" onclick="connectFirebase()">接続して始める</button>
+</div>
+
+<!-- メインアプリ -->
+<div id="app" style="display:none;">
+  <div id="hdr">
+    <div class="hdr-top">
+      <span class="hdr-title">ラーメン事業部スキルチェック</span>
+      <button class="send-ss-btn" onclick="openGasModal()">&#8679; SS送信</button>
+      <span class="sync-pill sync-ok" id="sync-pill">● 同期済み</span>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="prog" style="width:0%"></div></div>
+  </div>
+
+  <div id="staff-area">
+    <div class="staff-scroll-wrap">
+      <div id="staff-tabs"></div>
+      <button class="add-staff" onclick="addStaff()" title="追加">+</button>
+      <button class="del-staff" onclick="deleteStaff()">削除</button>
+    </div>
+  </div>
+
+  <div id="skill-bar">
+    <div class="sktab active" onclick="switchSk(0)">ホール</div>
+    <div class="sktab" onclick="switchSk(1)">キッチン</div>
+    <div class="sktab" onclick="switchSk(2)">OP・CL</div>
+  </div>
+
+  <div id="summary">
+    <div class="stat"><div class="stat-n n-g" id="sn-t">0</div><div class="stat-l">教わった</div></div>
+    <div class="stat"><div class="stat-n n-b" id="sn-c">0</div><div class="stat-l">できる</div></div>
+    <div class="stat"><div class="stat-n n-a" id="sn-e">0</div><div class="stat-l">教えられる</div></div>
+    <div class="stat"><div class="stat-n n-k" id="sn-all">0</div><div class="stat-l">全項目</div></div>
+  </div>
+
+  <div class="col-lbls">
+    <div class="col-lbl">教わった</div>
+    <div class="col-lbl">できる</div>
+    <div class="col-lbl">教えられる</div>
+  </div>
+
+  <div id="scroll-area"><div id="list"></div></div>
+</div>
+
+<!-- モーダル -->
+<div class="modal-bg" id="modal">
+  <div class="modal-box">
+    <h3 id="modal-h"></h3>
+    <input type="text" id="modal-inp" maxlength="40">
+    <div class="modal-btns">
+      <button class="mbtn-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="mbtn-ok" onclick="modalOk()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- GAS送信モーダル -->
+<div id="gas-modal">
+  <div class="gas-sheet">
+    <h3>Googleスプレッドシートへ送信</h3>
+    <p class="gas-desc">
+      GASのウェブアプリURLを入力してください。<br>
+      同梱の「GASスクリプト.gs」をスプレッドシートに貼り付け、<br>
+      デプロイして取得したURLを入力します。
+    </p>
+    <div class="gas-field">
+      <label>GAS ウェブアプリ URL</label>
+      <input type="url" id="gas-url-inp" placeholder="https://script.google.com/macros/s/..." autocomplete="off">
+    </div>
+    <button class="gas-submit" id="gas-submit-btn" onclick="sendToSheets()">全スタッフのデータを送信</button>
+    <button class="gas-cancel-btn" onclick="closeGasModal()">キャンセル</button>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════
+   デフォルトのスキルデータ
+══════════════════════════════════════ */
+const DEFAULT_SHEETS = [
+  {name:'ホール', sections:[
+    {title:'ご案内', items:[
+      '外で入店を迷っているお客様に声掛けができる',
+      '来店に気づき、入口の扉を先に開けることができる',
+      'ご来店時に明るく挨拶ができる',
+      'お客様の人数を正確に聞き取ることができる',
+      '混雑状況に応じたご案内や、お客様に応じたご案内ができる（お子様連れ、ご年配など）',
+      '満席時に門前払いせず、気持ち良くお並びいただけるお声かけができる',
+      '食券受け取り時、お客様に注文内容を復唱し確認することができる',
+      '特殊なご要望や店舗で決まっている必要事項を食券に記入しキッチンへ共有することができる',
+      '状況に応じた元気な声でキッチンにオーダーを通すことができる'
+    ]},
+    {title:'提供', items:[
+      '提供前に量、盛り付けなど見た目の確認ができる',
+      '商品名を正しく伝えてから提供することができる',
+      '正規の方向でお客様に提供ができる',
+      '提供の優先順位の判断ができる',
+      '商品にあわせた補足や注意事項の説明ができる（つけ麺・まぜそば等）',
+      '提供時に＋αで持っていくものを把握できている（取り皿・お子様皿の用意など）',
+      '提供時に「熱いのでお気をつけください」とお声掛けができる',
+      '全商品提供終了後に「ごゆっくりどうぞ」と笑顔でお声掛けができる'
+    ]},
+    {title:'バッシング', items:[
+      'メニュー・箸・お冷ポット・調味料等の適切なテーブルセットができる',
+      '拭き残しがなく拭き上げすることができる',
+      'テーブルの下が汚れていないか確認することができる',
+      '片付けが終わったら必要に応じて○○卓OKですと共有することができる'
+    ]},
+    {title:'お客様対応', items:[
+      'お客様対応時、常に口角を上げた表情で接客することができる',
+      'お客様対応時、お客様の目を見ながら接客することができる',
+      'お客様の呼びかけにすぐに返事やアイコンタクトができる',
+      '複数対応時に"少々お待ちください"など、簡易返答ができる',
+      '定期的にお客様の状況を確認し、必要があれば自ら気付きお声掛けや対応ができる',
+      '手が空いた時に自ら仕事を探し行動することができる',
+      'クレーム時状況に応じた誠実な対応、上長に繋ぐなどの判断ができる'
+    ]},
+    {title:'ラストオーダー・お見送り', items:[
+      '追加注文のお伺いができる',
+      '出口まで行き、お見送りができる（お客様が振り返りたくなるようなお見送り）',
+      '+αの声掛けができる（雨天時 "お足元お気をつけください"など）',
+      '請求、クレームなどがあった際に謝罪ができる'
+    ]},
+    {title:'トイレチェック・清掃', items:[
+      '決められた時間にチェック・清掃ができる',
+      'トイレチェック表の記入ができる',
+      '正しく重点箇所を清掃できる（便器、床、手洗い場など）',
+      'ペーパーなど備品の補充ができる'
+    ]},
+    {title:'券売機操作', items:[
+      '売り切れ操作ができる',
+      '返金操作ができる',
+      '領収書の発行操作ができる'
+    ]},
+    {title:'電話対応', items:[
+      '店舗名を正しく発し、正しい言葉遣いで明るくはきはきと対応できる',
+      'お客様の問い合わせに対し、必要があればメモを取り適切な対応ができる'
+    ]},
+    {title:'アプリ', items:[
+      'アプリ登録の説明ができる',
+      '各クーポンの使用処理ができる',
+      '初回登録特典・その他特典は大まかな説明ができる'
+    ]}
+  ]},
+  {name:'キッチン', sections:[
+    {title:'麺場', items:[
+      '各商品をレシピ通りに調理できる',
+      'レードルを正確に使用することができる',
+      'スープを良い状態で管理・注ぐことができる',
+      '麺を茹で麺機の中で十分に混ぜることができる',
+      '麺上げの際に十分な湯切りができる',
+      '商品に応じて器を温めたり、冷やしたりと使い分けができる',
+      '麺線を綺麗に整えることができる',
+      '状況に応じた必要なスピードで回転させることができる（先の食券優先など）',
+      '複数杯同時作製した際に、必要に応じ提供優先順位の判断ができる',
+      '在庫管理をし、必要な準備・補充ができる',
+      'トッピング完了時に、見た目や盛り付けの確認・修正ができる',
+      'トッピング修正時、手ではなく箸やトングで行うことができる',
+      '完成後に"提供お願いします"など声出しができる'
+    ]},
+    {title:'トッピング', items:[
+      '各商品をレシピ通りにトッピングできる',
+      'オーダー毎の必要な分のチャーシューの準備ができる（正確なチャーシューカットができる）',
+      '必要な分の味玉を十分に温めることができる',
+      '各商品に応じた正しいトッピングの配置で綺麗にトッピングができる',
+      '商品に応じて器を温めたり、冷やしたりと使い分けができる',
+      '麺線を綺麗に整えることができる',
+      '各種単品のトッピングを正確な量で準備できる',
+      '複数杯同時作製した際に、必要に応じ優先順位の判断ができる',
+      'トッピングをしながら、手隙で周りのポジションのフォローに入れる',
+      '在庫管理をし、必要な準備・補充ができる',
+      'トッピング完了時に、見た目や盛り付けの確認・修正ができる',
+      'トッピング修正時、手ではなく箸やトングで行うことができる',
+      '完成後に"提供お願いします"など声出しができる'
+    ]},
+    {title:'サイド', items:[
+      '各商品をレシピ通りに調理できる',
+      'ラーメンのご提供に合わせて調理ができる',
+      '複数のオーダーを優先順位をつけ調理できる',
+      '各種ご飯ものの調理ができる',
+      '炒飯の調理ができる',
+      '餃子の調理ができる',
+      '各種ドリンクの作製ができる',
+      'デシャップで各種トッピングの準備ができる',
+      'サイドの調理をしながら、手隙で周りのポジションのフォローに入れる',
+      '在庫管理をし、必要な準備・補充ができる',
+      '商品完成時に、見た目や盛り付けの確認・修正ができる',
+      '完成後に"提供お願いします"など声出しができる'
+    ]},
+    {title:'仕込み', items:[
+      'スープの仕込みができる',
+      '白湯スープの準備ができる',
+      '味噌スープの準備ができる',
+      '味玉の仕込みができる',
+      'チャーシューの味入ができる',
+      'チャーシューの火入れ・吊るしができる',
+      'チャーシューのスライス・カットができる',
+      '親子用鶏肉の炙り・カットができる',
+      '玉ねぎのカットができる',
+      'レモンのカットができる',
+      '漬け卵黄の仕込みができる',
+      '鶏油の仕込みができる',
+      '鰹鶏油の仕込みができる',
+      '辛油の仕込みができる',
+      '海老油の仕込みができる',
+      '背脂の仕込みができる',
+      '芝麻醬の仕込みができる',
+      'スープ割の仕込みができる',
+      '白い粉の仕込みができる',
+      '赤い油の仕込みができる',
+      '親子丼のたれの仕込みができる',
+      '炒飯の具の仕込みができる',
+      '炒飯鶏油の仕込みができる',
+      'お米の炊飯ができる',
+      '炒飯の米の仕込みができる'
+    ]},
+    {title:'洗い場・衛生管理', items:[
+      'グラス、食器を正しく洗うことができる',
+      '優先順位を考え、洗い物ができる',
+      '作業前に手指、調理器具の消毒ができる',
+      'ダスター、まな板の色分けを把握・説明することができる',
+      '作業台、シンクを綺麗に使用することができる',
+      '生肉、加熱肉を正しく取り扱うことができる',
+      '使用前に食材の状態を確認することができる',
+      '異物混入、アレルゲンに関する配慮ができる',
+      '兄弟、HTの把握、管理ができる',
+      '120分タイマーの意味を理解し、適切に運用できる',
+      'キッチン衛生記録表（120分）の記入ができる',
+      '調理器具の安全な取り扱いができる'
+    ]}
+  ]},
+  {name:'OP・CL', sections:[
+    {title:'オープン：ホール', items:[
+      'テーブル拭き上げ・調味料・箸・紙エプロン等の確認・補充ができる',
+      '店内の掃き掃除、店前に看板等を設置することができる',
+      'トイレ掃除ができる',
+      'レジの立ち上げができる',
+      '入金ができる'
+    ]},
+    {title:'オープン：キッチン', items:[
+      '食洗器の起動ができる',
+      '茹で麺機・炒飯マシーン・餃子焼き機の点火・立ち上げができる',
+      'スープの仕込み・準備ができる',
+      '各店朝に行う仕込みができる',
+      '営業の準備・セッティングができる',
+      '納品物を正しい納品場所に納品できる'
+    ]},
+    {title:'クローズ：ホール', items:[
+      'テーブル拭き上げ・調味料・箸・紙エプロン等の補充ができる',
+      '店内の掃き掃除、店前の看板等をしまうことができる',
+      'トイレ清掃ができる',
+      'レジ締めができる'
+    ]},
+    {title:'クローズ：キッチン', items:[
+      '食洗器の締めができる',
+      '洗ったものを正しい場所に戻すことができる',
+      'コールドテーブルの清掃ができる',
+      'シンク・シンク下の清掃ができる',
+      '食材を正しい場所にしまうことができる',
+      '床掃除ができる',
+      '作業台、デシャップの拭き上げができる',
+      '炒飯マシーンを洗うことができる',
+      '餃子焼き機の清掃ができる',
+      '炊飯器の拭き上げができる',
+      '冷蔵庫・冷凍庫の側面（必要であれば中も）の清掃ができる',
+      '厨房壁の拭き上げ・清掃ができる',
+      'ゴミ箱の清掃ができる',
+      'タブレットの拭き上げができる',
+      'グリストラップの清掃ができる',
+      'ゴミ出し、袋交換ができる',
+      'ダスターの洗浄ができる',
+      'HTの確認、ロス廃棄表の記入ができる',
+      'HACCP関連書類の記入ができる',
+      '翌日の準備・補充ができる',
+      '仕込みの確認、解凍ができる'
+    ]}
+  ]}
+];
+
+/* ══════════════════════════════════════
+   状態
+══════════════════════════════════════ */
+let db = null;
+let appData = {
+  staffList: [{id: 'staff_default', name: 'スタッフ1'}],
+  sheets: JSON.parse(JSON.stringify(DEFAULT_SHEETS)),
+  checks: {}
+};
+let curStaff = 0;
+let curSk = 0;
+let editSecIdx = -1;
+let editItemIdx = -1;
+let modalCb = null;
+let saving = false;
+
+/* ══════════════════════════════════════
+   Firebase設定
+══════════════════════════════════════ */
+function loadConfig() {
+  try { return JSON.parse(localStorage.getItem('ramen_fb_config') || 'null'); } catch(e) { return null; }
+}
+function saveConfig(cfg) {
+  localStorage.setItem('ramen_fb_config', JSON.stringify(cfg));
+}
+
+function connectFirebase() {
+  const cfg = {
+    apiKey: document.getElementById('cfg-apikey').value.trim(),
+    authDomain: document.getElementById('cfg-domain').value.trim(),
+    databaseURL: document.getElementById('cfg-dburl').value.trim(),
+    projectId: document.getElementById('cfg-projectid').value.trim(),
+  };
+  if (!cfg.apiKey || !cfg.databaseURL) {
+    showToast('API KeyとDatabase URLは必須です');
+    return;
+  }
+  saveConfig(cfg);
+  initFirebase(cfg);
+}
+
+function initFirebase(cfg) {
+  try {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(cfg);
+    }
+    db = firebase.database();
+    startApp();
+  } catch(e) {
+    showToast('接続エラー：設定を確認してください');
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('setup-screen').style.display = 'flex';
+  }
+}
+
+function startApp() {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+
+  const ref = db.ref('ramen_skillcheck');
+
+  // 初回ロード＋リアルタイム監視
+  ref.on('value', snap => {
+    const val = snap.val();
+    if (val) {
+      // チェックデータを保護しながらマージ
+      const myChecks = appData.checks;
+      appData = val;
+      if (!appData.checks) appData.checks = {};
+      // 自分のチェック変更がある場合は優先（楽観的更新）
+    }
+    render();
+    setSyncPill('ok');
+  }, err => {
+    setSyncPill('err');
+    showToast('同期エラー：' + err.message);
+  });
+}
+
+/* ══════════════════════════════════════
+   Firebase書き込み
+══════════════════════════════════════ */
+function pushToFirebase() {
+  if (!db) return;
+  setSyncPill('ing');
+  db.ref('ramen_skillcheck').set(appData)
+    .then(() => setSyncPill('ok'))
+    .catch(() => setSyncPill('err'));
+}
+
+function setSyncPill(s) {
+  const el = document.getElementById('sync-pill');
+  if (!el) return;
+  if (s === 'ok') { el.textContent = '● 同期済み'; el.className = 'sync-pill sync-ok'; }
+  else if (s === 'ing') { el.textContent = '↻ 同期中...'; el.className = 'sync-pill sync-ing'; }
+  else { el.textContent = '! 同期エラー'; el.className = 'sync-pill sync-err'; }
+}
+
+/* ══════════════════════════════════════
+   スタッフ操作
+══════════════════════════════════════ */
+function addStaff() {
+  openModal('スタッフ名を入力', '', name => {
+    if (!name) return;
+    const id = 'staff_' + Date.now();
+    if (!appData.staffList) appData.staffList = [];
+    appData.staffList.push({id, name});
+    curStaff = appData.staffList.length - 1;
+    pushToFirebase();
+    renderStaffBar();
+    renderList();
+    updateSummary();
+  });
+}
+
+function deleteStaff() {
+  if (!appData.staffList || appData.staffList.length <= 1) {
+    showToast('最低1人必要です');
+    return;
+  }
+  const name = appData.staffList[curStaff].name;
+  if (!confirm(name + ' を削除しますか？\nチェックデータも削除されます。')) return;
+  const staffId = appData.staffList[curStaff].id;
+  // チェックデータを消去
+  Object.keys(appData.checks || {}).forEach(k => {
+    if (k.startsWith(staffId + '|')) delete appData.checks[k];
+  });
+  appData.staffList.splice(curStaff, 1);
+  if (curStaff >= appData.staffList.length) curStaff = appData.staffList.length - 1;
+  pushToFirebase();
+  render();
+}
+
+function editStaffName(idx) {
+  openModal('スタッフ名を変更', appData.staffList[idx].name, name => {
+    if (!name) return;
+    appData.staffList[idx].name = name;
+    pushToFirebase();
+    renderStaffBar();
+  });
+}
+
+function switchStaff(idx) {
+  curStaff = idx;
+  editSecIdx = -1; editItemIdx = -1;
+  renderStaffBar();
+  renderList();
+  updateSummary();
+}
+
+/* ══════════════════════════════════════
+   スキルタブ切り替え
+══════════════════════════════════════ */
+function switchSk(idx) {
+  curSk = idx;
+  editSecIdx = -1; editItemIdx = -1;
+  document.querySelectorAll('.sktab').forEach((t, i) => t.className = 'sktab' + (i === idx ? ' active' : ''));
+  renderList();
+  updateSummary();
+}
+
+/* ══════════════════════════════════════
+   チェック操作
+══════════════════════════════════════ */
+function ckKey(staffId, sk, si, ii) { return staffId + '|' + sk + '|' + si + '|' + ii; }
+
+function toggle(staffId, sk, si, ii, col) {
+  const k = ckKey(staffId, sk, si, ii);
+  if (!appData.checks) appData.checks = {};
+  if (!appData.checks[k]) appData.checks[k] = [0, 0, 0];
+  appData.checks[k][col] = appData.checks[k][col] ? 0 : 1;
+
+  // UI即反映（楽観的更新）
+  const syms = ['✓', '✓', '★'];
+  const btn = document.getElementById('ck_' + staffId + '_' + sk + '_' + si + '_' + ii + '_' + col);
+  if (btn) {
+    const on = appData.checks[k][col];
+    btn.className = 'ckbtn' + (on ? ' on' + (col + 1) : '');
+    btn.querySelector('.ck').textContent = on ? syms[col] : '';
+  }
+  updateSummary();
+  pushToFirebase();
+}
+
+/* ══════════════════════════════════════
+   設問編集
+══════════════════════════════════════ */
+function toggleSecEdit(si) {
+  if (editSecIdx === si && editItemIdx === -1) { editSecIdx = -1; }
+  else { editSecIdx = si; editItemIdx = -1; }
+  renderList();
+}
+
+function toggleItemEdit(si, ii) {
+  if (editSecIdx === si && editItemIdx === ii) { editSecIdx = -1; editItemIdx = -1; }
+  else { editSecIdx = si; editItemIdx = ii; }
+  renderList();
+}
+
+function saveSecTitle(si) {
+  const v = (document.getElementById('sinp_' + si) || {}).value;
+  if (v && v.trim()) appData.sheets[curSk].sections[si].title = v.trim();
+  editSecIdx = -1; editItemIdx = -1;
+  pushToFirebase(); renderList();
+}
+
+function saveItem(si, ii) {
+  const v = (document.getElementById('iinp_' + si + '_' + ii) || {}).value;
+  if (v && v.trim()) appData.sheets[curSk].sections[si].items[ii] = v.trim();
+  editSecIdx = -1; editItemIdx = -1;
+  pushToFirebase(); renderList(); updateSummary();
+}
+
+function deleteItem(si, ii) {
+  if (!confirm('この設問を削除しますか？')) return;
+  appData.sheets[curSk].sections[si].items.splice(ii, 1);
+  editSecIdx = -1; editItemIdx = -1;
+  pushToFirebase(); renderList(); updateSummary();
+}
+
+function deleteSec(si) {
+  const hasItems = appData.sheets[curSk].sections[si].items.length > 0;
+  if (hasItems && !confirm('この区分と設問をすべて削除しますか？')) return;
+  appData.sheets[curSk].sections.splice(si, 1);
+  editSecIdx = -1; editItemIdx = -1;
+  pushToFirebase(); renderList(); updateSummary();
+}
+
+function addItemTo(si) {
+  openModal('新しい設問を入力', '', text => {
+    if (!text) return;
+    appData.sheets[curSk].sections[si].items.push(text);
+    editSecIdx = -1; editItemIdx = -1;
+    pushToFirebase(); renderList(); updateSummary();
+  });
+}
+
+function addSection() {
+  openModal('新しい区分名を入力', '', title => {
+    if (!title) return;
+    appData.sheets[curSk].sections.push({title, items: []});
+    editSecIdx = appData.sheets[curSk].sections.length - 1;
+    editItemIdx = -1;
+    pushToFirebase(); renderList();
+  });
+}
+
+/* ══════════════════════════════════════
+   描画
+══════════════════════════════════════ */
+function render() {
+  renderStaffBar();
+  renderList();
+  updateSummary();
+}
+
+function renderStaffBar() {
+  const el = document.getElementById('staff-tabs');
+  if (!el || !appData.staffList) return;
+  el.innerHTML = appData.staffList.map((s, i) =>
+    `<div class="stab${i === curStaff ? ' active' : ''}" onclick="switchStaff(${i})">
+      ${esc(s.name)}
+      <button class="stab-pencil" onclick="event.stopPropagation();editStaffName(${i})">✎</button>
+    </div>`
+  ).join('');
+}
+
+function renderList() {
+  const staffId = appData.staffList?.[curStaff]?.id;
+  const sheet = appData.sheets?.[curSk];
+  if (!staffId || !sheet) return;
+  const checks = appData.checks || {};
+  let html = '';
+
+  sheet.sections.forEach((sec, si) => {
+    const secEd = editSecIdx === si && editItemIdx === -1;
+    html += `<div class="sec-hdr">
+      <span class="sec-title">${esc(sec.title)}</span>
+      <button class="sec-edit-btn" onclick="toggleSecEdit(${si})">✎ 区分編集</button>
+    </div>`;
+
+    if (secEd) {
+      html += `<div class="sec-edit-panel">
+        <input id="sinp_${si}" value="${esc(sec.title)}" placeholder="区分名">
+        <div class="sec-edit-actions">
+          <button style="background:var(--green-bg);color:var(--green-dark);" onclick="saveSecTitle(${si})">保存</button>
+          <button style="background:var(--red-bg);color:var(--red-dark);" onclick="deleteSec(${si})">区分を削除</button>
+        </div>
+      </div>`;
+    }
+
+    sec.items.forEach((item, ii) => {
+      const itemEd = editSecIdx === si && editItemIdx === ii;
+      const k = ckKey(staffId, curSk, si, ii);
+      const v = checks[k] || [0, 0, 0];
+      html += `<div class="item-row">
+        <div class="item-txt">
+          ${esc(item)}
+          <button class="item-edit-btn" onclick="toggleItemEdit(${si},${ii})">✎</button>
+        </div>
+        <div class="checks">
+          ${[0, 1, 2].map(col =>
+            `<button class="ckbtn${v[col] ? ' on' + (col + 1) : ''}"
+              id="ck_${staffId}_${curSk}_${si}_${ii}_${col}"
+              onclick="toggle('${staffId}',${curSk},${si},${ii},${col})">
+              <div class="ck">${v[col] ? ['✓','✓','★'][col] : ''}</div>
+            </button>`
+          ).join('')}
+        </div>
+      </div>`;
+
+      if (itemEd) {
+        html += `<div class="edit-panel">
+          <div class="edit-row">
+            <input id="iinp_${si}_${ii}" value="${esc(item)}" placeholder="設問テキスト">
+          </div>
+          <div class="edit-row">
+            <button class="ebtn ebtn-save" onclick="saveItem(${si},${ii})">保存</button>
+            <button class="ebtn ebtn-del" onclick="deleteItem(${si},${ii})">削除</button>
+          </div>
+        </div>`;
+      }
+    });
+
+    html += `<button class="add-item-btn" onclick="addItemTo(${si})">＋ 設問を追加</button>`;
+  });
+
+  html += `<button class="add-sec-btn" onclick="addSection()">＋ 区分を追加</button>`;
+  document.getElementById('list').innerHTML = html;
+}
+
+function updateSummary() {
+  const staffId = appData.staffList?.[curStaff]?.id;
+  const sheet = appData.sheets?.[curSk];
+  if (!staffId || !sheet) return;
+  const checks = appData.checks || {};
+  let t = 0, c = 0, e = 0, total = 0;
+  sheet.sections.forEach((sec, si) => {
+    sec.items.forEach((_, ii) => {
+      total++;
+      const v = checks[ckKey(staffId, curSk, si, ii)] || [0, 0, 0];
+      if (v[0]) t++; if (v[1]) c++; if (v[2]) e++;
+    });
+  });
+  document.getElementById('sn-t').textContent = t;
+  document.getElementById('sn-c').textContent = c;
+  document.getElementById('sn-e').textContent = e;
+  document.getElementById('sn-all').textContent = total;
+  document.getElementById('prog').style.width = (total ? Math.round(Math.max(t, c, e) / total * 100) : 0) + '%';
+}
+
+/* ══════════════════════════════════════
+   モーダル
+══════════════════════════════════════ */
+function openModal(title, val, cb) {
+  modalCb = cb;
+  document.getElementById('modal-h').textContent = title;
+  document.getElementById('modal-inp').value = val;
+  document.getElementById('modal').classList.add('show');
+  setTimeout(() => document.getElementById('modal-inp').focus(), 100);
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+function modalOk() {
+  const v = document.getElementById('modal-inp').value.trim();
+  closeModal();
+  if (modalCb) modalCb(v);
+}
+document.getElementById('modal-inp').addEventListener('keydown', e => { if (e.key === 'Enter') modalOk(); });
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ══════════════════════════════════════
+   GAS / スプレッドシート連携
+══════════════════════════════════════ */
+function openGasModal() {
+  const saved = localStorage.getItem('ramen_gas_url') || '';
+  document.getElementById('gas-url-inp').value = saved;
+  document.getElementById('gas-modal').classList.add('show');
+}
+function closeGasModal() {
+  document.getElementById('gas-modal').classList.remove('show');
+}
+
+async function sendToSheets() {
+  const url = document.getElementById('gas-url-inp').value.trim();
+  if (!url) { showToast('URLを入力してください'); return; }
+  localStorage.setItem('ramen_gas_url', url);
+
+  // 全スタッフ × 全スキルシートのデータを組み立て
+  const payload = {
+    sentAt: new Date().toLocaleString('ja-JP'),
+    staffData: (appData.staffList || []).map(staff => {
+      const skills = [];
+      (appData.sheets || []).forEach((sheet, skIdx) => {
+        sheet.sections.forEach((sec, si) => {
+          sec.items.forEach((item, ii) => {
+            const v = (appData.checks || {})[ckKey(staff.id, skIdx, si, ii)] || [0,0,0];
+            skills.push({
+              category: sheet.name,
+              section:  sec.title,
+              item,
+              taught: v[0] ? '●' : '',
+              can:    v[1] ? '●' : '',
+              teach:  v[2] ? '●' : ''
+            });
+          });
+        });
+      });
+      return { name: staff.name, skills };
+    })
+  };
+
+  const btn = document.getElementById('gas-submit-btn');
+  btn.textContent = '送信中...';
+  btn.disabled = true;
+
+  try {
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    closeGasModal();
+    showToast('スプレッドシートに送信しました！');
+  } catch(e) {
+    showToast('送信に失敗しました。URLを確認してください。');
+  } finally {
+    btn.textContent = '全スタッフのデータを送信';
+    btn.disabled = false;
+  }
+}
+
+/* ══════════════════════════════════════
+   起動
+══════════════════════════════════════ */
+window.addEventListener('load', () => {
+  const cfg = loadConfig();
+  if (cfg && cfg.apiKey && cfg.databaseURL) {
+    initFirebase(cfg);
+  } else {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('setup-screen').style.display = 'flex';
+  }
+});
+</script>
+</body>
+</html>
